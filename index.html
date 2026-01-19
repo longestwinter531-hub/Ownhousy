@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>House Modeling</title>
+<style>
+  :root{
+    --green:#9AD38B;
+    --dark:#1f2937;
+    --muted:#6b7280;
+    --bg:#f6faf5;
+    --card:#ffffff;
+    --border:#e5e7eb;
+  }
+  *{box-sizing:border-box}
+  body{
+    margin:0;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;
+    background:var(--bg);
+    color:var(--dark);
+  }
+  /* Loading */
+  #loading{
+    position:fixed; inset:0; background:#ffffff;
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    z-index:999;
+  }
+  .logo{
+    font-weight:800; letter-spacing:1px;
+    color:#3a7f2f; background:var(--green);
+    padding:14px 22px; border-radius:14px;
+    font-size:28px;
+  }
+  .spinner{
+    width:40px;height:40px;border:4px solid #e5e7eb;border-top-color:var(--green);
+    border-radius:50%; animation:spin 1s linear infinite; margin-top:18px;
+  }
+  @keyframes spin{to{transform:rotate(360deg)}}
+
+  /* Layout */
+  header{
+    position:sticky; top:0; background:#ffffffcc; backdrop-filter: blur(6px);
+    border-bottom:1px solid var(--border); z-index:10;
+  }
+  .wrap{max-width:1200px; margin:0 auto; padding:16px;}
+  .searchbar{
+    display:flex; gap:10px;
+  }
+  input[type="search"]{
+    flex:1; padding:14px 16px; border-radius:12px; border:1px solid var(--border);
+    font-size:16px;
+  }
+  .chips{display:flex; gap:10px; flex-wrap:wrap; margin-top:12px}
+  .chip{
+    padding:10px 14px; border-radius:999px; border:1px solid var(--border);
+    background:#fff; cursor:pointer; font-weight:600; color:#374151;
+  }
+  .chip.active{background:var(--green); border-color:var(--green); color:#134e1a}
+
+  main{display:grid; grid-template-columns: 2fr 1fr; gap:16px}
+  @media (max-width: 900px){
+    main{grid-template-columns:1fr}
+  }
+
+  .results{
+    display:grid; grid-template-columns: repeat(2, 1fr); gap:12px;
+  }
+  @media (max-width: 700px){
+    .results{grid-template-columns:1fr}
+  }
+
+  .card{
+    background:var(--card); border:1px solid var(--border); border-radius:14px;
+    padding:12px; display:flex; gap:12px; cursor:pointer;
+  }
+  .thumb{
+    width:96px; height:96px; border-radius:10px; background:#eef2f7;
+    display:flex; align-items:center; justify-content:center; font-size:12px; color:#6b7280;
+    flex-shrink:0;
+  }
+  .title{font-weight:700; font-size:18px}
+  .price{color:var(--muted); margin-top:6px}
+
+  .info{
+    background:var(--card); border:1px solid var(--border); border-radius:14px; padding:14px;
+    position:sticky; top:90px; height:fit-content;
+  }
+  .info h3{margin:0 0 10px 0}
+  .kv{margin:6px 0; color:#374151}
+  .site{
+    margin-top:14px; padding-top:10px; border-top:1px dashed var(--border);
+  }
+  .site a{color:#2563eb; text-decoration:none; font-weight:600}
+  .hint{color:var(--muted); font-size:14px}
+</style>
+</head>
+<body>
+<div id="loading">
+  <div class="logo">house modeling</div>
+  <div class="spinner"></div>
+</div>
+
+<header>
+  <div class="wrap">
+    <div class="searchbar">
+      <input id="search" type="search" placeholder="가구를 검색해보세요 (예: 소파, 테이블)" />
+    </div>
+    <div class="chips" id="chips"></div>
+  </div>
+</header>
+
+<div class="wrap">
+  <main>
+    <section>
+      <div class="results" id="results"></div>
+    </section>
+    <aside>
+      <div class="info" id="info">
+        <h3>Information</h3>
+        <p class="hint">왼쪽에서 가구를 선택하면 상세 정보가 표시됩니다.</p>
+      </div>
+    </aside>
+  </main>
+</div>
+
+<script>
+  // Mock data (replace later with real API)
+  const KEYWORDS = ["simple","cute","lovely","luxury","modern","natural","vintage","minimal"];
+  const DATA = [
+    {
+      name:"모듈 패브릭 소파",
+      price:"₩1,290,000",
+      size:"2200 x 900 x 820 (mm)",
+      options:"컬러 4종 / 패브릭 선택",
+      site:"Brand A",
+      link:"#",
+      keywords:["simple","modern","minimal"],
+      image:"이미지"
+    },
+    {
+      name:"라운드 원목 테이블",
+      price:"₩690,000",
+      size:"Ø1200 x 750 (mm)",
+      options:"월넛/오크",
+      site:"Brand B",
+      link:"#",
+      keywords:["natural","lovely","vintage"],
+      image:"이미지"
+    },
+    {
+      name:"벨벳 라운지 체어",
+      price:"₩420,000",
+      size:"760 x 720 x 780 (mm)",
+      options:"컬러 6종",
+      site:"Brand C",
+      link:"#",
+      keywords:["luxury","cute"],
+      image:"이미지"
+    }
+  ];
+
+  const chipsEl = document.getElementById("chips");
+  const resultsEl = document.getElementById("results");
+  const infoEl = document.getElementById("info");
+  const searchEl = document.getElementById("search");
+  let activeKeywords = new Set();
+
+  function renderChips(){
+    chipsEl.innerHTML = "";
+    KEYWORDS.forEach(k=>{
+      const b = document.createElement("button");
+      b.className = "chip";
+      b.textContent = k;
+      b.onclick = ()=>{
+        if(activeKeywords.has(k)){activeKeywords.delete(k); b.classList.remove("active");}
+        else{activeKeywords.add(k); b.classList.add("active");}
+        renderResults();
+      };
+      chipsEl.appendChild(b);
+    });
+  }
+
+  function matches(item){
+    const q = searchEl.value.trim();
+    if(q && !item.name.includes(q)) return false;
+    if(activeKeywords.size){
+      for(const k of activeKeywords){
+        if(!item.keywords.includes(k)) return false;
+      }
+    }
+    return true;
+  }
+
+  function renderResults(){
+    resultsEl.innerHTML = "";
+    DATA.filter(matches).forEach(item=>{
+      const c = document.createElement("div");
+      c.className = "card";
+      c.innerHTML = `
+        <div class="thumb">${item.image}</div>
+        <div>
+          <div class="title">${item.name}</div>
+          <div class="price">${item.price}</div>
+        </div>`;
+      c.onclick = ()=>showInfo(item);
+      resultsEl.appendChild(c);
+    });
+  }
+
+  function showInfo(item){
+    infoEl.innerHTML = `
+      <h3>Information</h3>
+      <div class="kv"><strong>제품명</strong> · ${item.name}</div>
+      <div class="kv"><strong>사이즈</strong> · ${item.size}</div>
+      <div class="kv"><strong>옵션</strong> · ${item.options}</div>
+      <div class="kv"><strong>가격</strong> · ${item.price}</div>
+      <div class="site">
+        판매 사이트 · <a href="${item.link}" target="_blank" rel="noreferrer">${item.site}</a>
+      </div>
+    `;
+  }
+
+  searchEl.addEventListener("input", renderResults);
+
+  // init
+  renderChips();
+  renderResults();
+  window.addEventListener("load", ()=>{
+    setTimeout(()=>document.getElementById("loading").style.display="none", 900);
+  });
+</script>
+</body>
+</html>
